@@ -50,6 +50,24 @@
   }
 
 
+  function within(p, q) { return p >= 1 ? 1 : Math.max(1, Math.ceil(Math.log(1 - q) / Math.log(1 - p))); }
+  function pctTxt(p) { return (p * 100).toFixed(p < 0.1 ? 1 : 0) + '%'; }
+  function openersTxt(x) { return x < 10 ? x.toFixed(1) : String(Math.round(x)); }
+  function goldPerOpener() {
+    var g = Spire.opener(st.K, weights()).guess, n = 0, i;
+    for (i = 0; i < 5; i++) if (g[i] === 0 && /^(gold|coins?|gp)$/i.test(nm(0))) n++;
+    return n * 14000 * (st.K - 2);
+  }
+  function reopenHtml(cur) {
+    var ks = Spire.keeperStats(st.K, cur + 1e-6), h;
+    if (!(ks.p > 0)) return '<div class="reopen"><b>Reopener odds</b><p>No fresh opener does better than ' + pc(cur) + ' at ' + st.K + ' options. Continuing is the best you can do.</p></div>';
+    var g = goldPerOpener(), p = ks.p, n50 = within(p, 0.5), n90 = within(p, 0.9);
+    h = '<div class="reopen"><b>If you reopen</b><p>' + pctTxt(p) + ' of fresh openers beat this ' + pc(cur) + '. Expect about ' + openersTxt(ks.openers) + ' opener' + (ks.openers > 1.05 ? 's' : '') + ' to get one (' + n50 + ' or fewer half the time, ' + n90 + ' or fewer 90% of the time). Those better openers average ' + pc(ks.avg) + ' to win.</p>';
+    if (g) h += '<p>Gold at risk: about ' + num(Math.round(ks.openers * g)) + ' for the expected ' + openersTxt(ks.openers) + ' openers (' + num(g) + ' each, up to ' + num(n90 * g) + ' in a 90% case).</p>';
+    return h + '</div>';
+  }
+
+
   function blankFb() { return [null, null, null, null, null]; }
   function newGame(keepRestarts) {
     var o = Spire.opener(st.K, weights());
@@ -241,6 +259,7 @@
         h += '</p><button class="btn primary" data-act="restart">Restart with a new opener</button>' +
           '<button class="btn ghost" data-act="forceplay">Continue anyway</button>';
       }
+      h += reopenHtml(b.win);
       h += checkHtml(a);
     } else if (a.kind === 'turn3') {
       h += '<div class="verdict ' + (a.nCands === 1 ? 'win' : 'lose') + '"><div class="vbig">' + (a.nCands === 1 ? 'Certain win' : '1 in ' + a.nCands) + '</div><div class="vnums"><div><span>Win chance on turn 3</span><b>' + pc(a.win) + '</b></div></div></div>';
