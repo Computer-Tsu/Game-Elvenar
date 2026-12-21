@@ -51,7 +51,7 @@
 
 
   function within(p, q) { return p >= 1 ? 1 : Math.max(1, Math.ceil(Math.log(1 - q) / Math.log(1 - p))); }
-  function pctTxt(p) { return (p * 100).toFixed(p < 0.1 ? 1 : 0) + '%'; }
+  function pctTxt(p) { if (p < 0.001) return '<0.1%'; return (p * 100).toFixed(p < 0.1 ? 1 : 0) + '%'; }
   function openersTxt(x) { return x < 10 ? x.toFixed(1) : String(Math.round(x)); }
   function goldPerOpener() {
     var g = Spire.opener(st.K, weights()).guess, n = 0, i;
@@ -67,6 +67,22 @@
     return h + '</div>';
   }
 
+
+  function thrNow() { return st.auto ? Spire.TABLES[st.K].fresh : st.pct / 100; }
+  function renderChart() {
+    var el = $('chartbody'); if (!el || !window.CLASSES) return;
+    var rows = window.CLASSES[st.K] || [], thr = thrNow(), cur = null, t0 = st.turns[0];
+    if (t0 && t0.fb.every(function (x) { return x; })) cur = { c: t0.fb.filter(function (x) { return x === 'C'; }).length, w: t0.fb.filter(function (x) { return x === 'W'; }).length, n: t0.fb.filter(function (x) { return x === 'N'; }).length };
+    var h = '<p class="hint">Opener results for ' + st.K + ' options, counted by letters (order does not matter). Green = continue at your bar of ' + pc(thr) + (st.auto ? ' (a fresh game)' : '') + '; red = restart. Odds assume the suggested opener and a plentiful supply of every resource.</p><table class="ctab"><thead><tr><th>Result</th><th>Seen</th><th>Win if you continue</th><th></th></tr></thead><tbody>';
+    rows.forEach(function (r) {
+      var keep = r.lo >= thr - 1e-9, mixed = r.lo < thr - 1e-9 && r.hi >= thr - 1e-9;
+      var lab = (r.c ? r.c + 'C ' : '') + (r.w ? r.w + 'W ' : '') + (r.n ? r.n + 'N' : '');
+      var win = r.lo === r.hi ? pc(r.lo) : pc(r.lo) + ' to ' + pc(r.hi);
+      var me = cur && cur.c === r.c && cur.w === r.w && cur.n === r.n;
+      h += '<tr class="' + (keep ? 'keep' : mixed ? 'mix' : 'rest') + (me ? ' me' : '') + '"><td><b>' + lab.trim() + '</b>' + (me ? ' <small>yours</small>' : '') + '</td><td>' + pctTxt(r.p) + '</td><td>' + win + '</td><td>' + (keep ? 'Continue' : mixed ? 'Depends' : 'Restart') + '</td></tr>';
+    });
+    el.innerHTML = h + '</tbody></table><p class="hint">Depends means the same letter counts can win at different odds by which slots they fall in. The game screen gives the exact answer for your result.</p>';
+  }
 
   function blankFb() { return [null, null, null, null, null]; }
   function newGame(keepRestarts) {
@@ -320,6 +336,7 @@
     }
     h += '<details class="log"><summary>Game log (copy to paste into your notes)</summary><textarea id="logbox" readonly rows="7">' + esc(logText()) + '</textarea><button class="btn ghost" data-act="copylog">Copy log</button></details>';
     g.innerHTML = h;
+    renderChart();
     saveSettings();
   }
   function updateProgress() { var f = $('barfill'); if (f) f.style.width = Math.round(progress * 100) + '%'; }
@@ -367,13 +384,13 @@
   });
   document.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.id === 'auto') { st.auto = t.checked; saveSettings(); renderSetup(); }
+    if (t.id === 'auto') { st.auto = t.checked; saveSettings(); renderSetup(); renderChart(); }
     else if (t.classList && t.classList.contains('optin')) { t.value = canon(t.value) || t.value; st.names[+t.getAttribute('data-i')] = t.value; saveSettings(); setTimeout(render, 450); }
     else if (t.getAttribute && t.getAttribute('data-act') === 'chksel') { st.chkSel[+t.getAttribute('data-s')] = +t.value; }
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'pct') { st.pct = +t.value; $('pctv').textContent = st.pct + '%'; riskHintUpdate(); saveSettings(); }
+    if (t.id === 'pct') { st.pct = +t.value; $('pctv').textContent = st.pct + '%'; riskHintUpdate(); renderChart(); saveSettings(); }
     else if (t.classList && t.classList.contains('optin')) { st.names[+t.getAttribute('data-i')] = t.value; saveSettings(); renderGameKeepFocus(); }
   });
   document.addEventListener('keydown', function (e) {

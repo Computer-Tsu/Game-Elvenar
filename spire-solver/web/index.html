@@ -94,7 +94,8 @@ p.verdict{font-weight:700}
 .check>.hint,.check>.typed,.check>.btn,.check>.chkres{margin-left:12px;margin-right:12px}
 .check{padding-bottom:12px}
 .chkres{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
-.reopen{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px}.reopen p{margin:4px 0 0;color:var(--ink)}.busy{padding:14px;text-align:center;color:var(--mute)}
+.reopen{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px}.reopen p{margin:4px 0 0;color:var(--ink)}.ctab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.ctab th{text-align:left;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;padding:4px 6px}.ctab td{padding:8px 6px;border-top:1px solid var(--line)}.ctab tr.keep td:last-child{color:var(--c);font-weight:700}.ctab tr.rest td:last-child{color:var(--bad);font-weight:700}.ctab tr.mix td:last-child{color:var(--w);font-weight:700}.ctab tr.keep{background:var(--c-bg)}.ctab tr.rest{background:var(--bad-bg)}.ctab tr.mix{background:var(--w-bg)}.ctab tr.me td{outline:2px solid var(--acc);outline-offset:-2px}.ctab small{color:var(--acc)}
+.busy{padding:14px;text-align:center;color:var(--mute)}
 .bar{height:8px;background:var(--n-bg);border-radius:4px;overflow:hidden;margin-bottom:6px}.bar i{display:block;height:100%;background:var(--acc);width:0}
 textarea{width:calc(100% - 24px);margin:0 12px 8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
 .log .btn{margin:0 12px 12px}
@@ -106,9 +107,11 @@ textarea{width:calc(100% - 24px);margin:0 12px 8px;background:var(--bg);color:va
   <p class="sub">Elvenar Spire of Eternity. Tracks every possible answer, picks the best next guess, and advises continue or restart.</p>
   <details id="setup" open><summary>Setup: options, low resources, risk</summary><div class="body" id="setupbody"></div></details>
   <section id="gamebody" aria-live="polite"></section>
+  <details id="chart"><summary>Chart: which opener results to keep</summary><div class="body" id="chartbody"></div></details>
   <datalist id="goods"></datalist>
 </main>
 <script src="engine.js"></script>
+<script src="classes.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
