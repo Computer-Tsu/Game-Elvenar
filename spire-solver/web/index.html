@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spire negotiation solver</title>
+<meta name="description" content="Phone-friendly solver for the Elvenar Spire of Eternity negotiation encounters. Enter the opener results, and it tracks every possible answer, picks the best next guess, and tells you whether to continue or restart based on a risk level you set.">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17202a;--mute:#5b6773;--line:#d5dbe1;--acc:#1f6f78;--acc-ink:#fff;--c:#1f8a4c;--c-bg:#dcf2e4;--w:#b8650a;--w-bg:#fbe9d0;--n:#5b6773;--n-bg:#e4e8ec;--bad:#b3261e;--bad-bg:#fbe3e1;--ok-bg:#dcf2e4;--shadow:0 1px 2px rgba(20,30,40,.08)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12181e;--card:#1b232b;--ink:#e8edf1;--mute:#9aa7b3;--line:#2c3742;--acc:#58b8c2;--acc-ink:#0b1417;--c:#5fd08a;--c-bg:#1b3a2a;--w:#f0a550;--w-bg:#3d2c16;--n:#9aa7b3;--n-bg:#26303a;--bad:#ff8a80;--bad-bg:#3d1f1d;--ok-bg:#1b3a2a;--shadow:none}}
+:root[data-theme="dark"]{--bg:#12181e;--card:#1b232b;--ink:#e8edf1;--mute:#9aa7b3;--line:#2c3742;--acc:#58b8c2;--acc-ink:#0b1417;--c:#5fd08a;--c-bg:#1b3a2a;--w:#f0a550;--w-bg:#3d2c16;--n:#9aa7b3;--n-bg:#26303a;--bad:#ff8a80;--bad-bg:#3d1f1d;--ok-bg:#1b3a2a;--shadow:none}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:560px;margin:0 auto;padding:14px 14px 40px}
+h1{font-size:20px;margin:6px 0 2px;letter-spacing:-.01em}
+.sub{color:var(--mute);font-size:14px;margin:0 0 12px}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 12px;box-shadow:var(--shadow)}
+details>summary{padding:13px 14px;font-weight:600;cursor:pointer;min-height:44px;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"+";float:right;color:var(--mute);font-weight:400}
+details[open]>summary::after{content:"\2212"}
+.body{padding:0 14px 14px}
+.seg{display:flex;gap:6px;margin:0 0 8px}
+.segbtn{flex:1;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:600 17px/1 inherit;cursor:pointer}
+.segbtn.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.hint{color:var(--mute);font-size:13px;margin:6px 0}
+.opts{display:grid;gap:8px;margin:8px 0 10px}
+.optrow{display:flex;gap:8px;align-items:center}
+.optn{width:22px;text-align:center;color:var(--mute);font-weight:600}
+.optin{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:0 12px;font:inherit}
+.pill{min-height:44px;min-width:92px;border-radius:22px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 13px/1 inherit;cursor:pointer}
+.pill.lvl1{background:var(--w-bg);color:var(--w);border-color:var(--w)}
+.pill.lvl2{background:var(--bad-bg);color:var(--bad);border-color:var(--bad)}
+.risk{border-top:1px solid var(--line);padding-top:10px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;margin:0 0 6px}
+.chk input{width:22px;height:22px;margin-top:1px;accent-color:var(--acc)}
+.slider{margin:8px 0 0}.slider.off{opacity:.45}
+.sl-top{display:flex;justify-content:space-between;font-size:14px}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
+.sl-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.gbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;gap:8px}
+.turn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px;box-shadow:var(--shadow)}
+.th{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.left{font-size:12px;color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--n-bg);border-radius:8px;padding:5px 8px;font-size:14px;min-height:34px}
+.chip b{font-size:11px;color:var(--mute);font-weight:700}
+.chip i{font-style:normal;font-weight:800;font-size:13px}
+.chip.fb-C{background:var(--c-bg);border-color:var(--c)}.chip.fb-C i{color:var(--c)}
+.chip.fb-W{background:var(--w-bg);border-color:var(--w)}.chip.fb-W i{color:var(--w)}
+.chip.fb-N i{color:var(--n)}
+.chip.solved{opacity:.6;font-style:italic}
+.entrywrap,.ana,.final{margin:0 0 12px}
+.entry{display:grid;gap:8px;margin:0 0 8px}
+.slotrow{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.slotrow.done{opacity:.55}
+.sl{display:flex;flex-direction:column;line-height:1.2}.sl span{color:var(--mute);font-size:14px}
+.cwn{display:flex;gap:6px}
+.cw{width:58px;min-height:50px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:800 18px/1 inherit;cursor:pointer}
+.cw.C.on{background:var(--c-bg);border-color:var(--c);color:var(--c)}
+.cw.W.on{background:var(--w-bg);border-color:var(--w);color:var(--w)}
+.cw.N.on{background:var(--n-bg);border-color:var(--n);color:var(--n)}
+.solvedtag{color:var(--c);font-weight:700;font-size:14px;padding-right:6px}
+.legend{font-size:13px;color:var(--mute);margin:0 0 10px}
+.legend b{display:inline-block;width:20px;text-align:center;border-radius:5px}
+.lc{background:var(--c-bg);color:var(--c)}.lw{background:var(--w-bg);color:var(--w)}.ln{background:var(--n-bg);color:var(--n)}
+.typed{display:flex;gap:8px;margin:0 0 10px}
+.typed input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:0 12px;font:inherit;text-transform:none}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px/1 inherit;padding:0 16px;cursor:pointer;display:block;width:100%;margin:8px 0 0}
+.btn.primary{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.btn.ghost{background:transparent;width:auto;margin:0;flex:none}
+.btn.small{min-height:40px;font-size:14px}
+.typed .btn.ghost,.final .btn,details .btn.ghost{display:inline-block}
+.btn[disabled]{opacity:.5}
+.warn{color:var(--bad);background:var(--bad-bg);border-radius:10px;padding:10px 12px;font-size:14px;margin:8px 0 0}
+.counts{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+.counts>div{flex:1;text-align:center}.counts span{display:block;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.counts b{font-size:20px;font-variant-numeric:tabular-nums}.counts .arr{flex:0 0 auto;color:var(--mute);font-size:12px}
+.verdict{border-radius:12px;padding:12px 14px;margin:0 0 10px}
+.verdict.win{background:var(--ok-bg)}.verdict.lose{background:var(--bad-bg)}
+.vbig{font-size:24px;font-weight:800;letter-spacing:-.01em}.vbig small{font-size:13px;font-weight:600;color:var(--mute)}
+.vnums{display:flex;gap:16px;margin-top:4px}.vnums span{display:block;font-size:12px;color:var(--mute)}.vnums b{font-size:20px}
+p.verdict{font-weight:700}
+.expl{font-size:14px;color:var(--ink);margin:0 0 10px}
+.guess{background:var(--card);border:1px solid var(--acc);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+.gh{font-weight:700;margin-bottom:6px}
+.alts summary,.check summary,.log summary{font-size:14px;min-height:40px;padding:10px 12px}
+.alts,.check,.log{box-shadow:none}
+.alt{margin:6px 12px}
+.sel{display:flex;flex-direction:column;font-size:12px;color:var(--mute);flex:1 1 90px}
+.sel select{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;padding:0 8px}
+.check .chk{display:flex;flex-wrap:wrap;gap:8px;margin:8px 12px}
+.check>.hint,.check>.typed,.check>.btn,.check>.chkres{margin-left:12px;margin-right:12px}
+.check{padding-bottom:12px}
+.chkres{background:var(--bg);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px}
+.busy{padding:14px;text-align:center;color:var(--mute)}
+.bar{height:8px;background:var(--n-bg);border-radius:4px;overflow:hidden;margin-bottom:6px}.bar i{display:block;height:100%;background:var(--acc);width:0}
+textarea{width:calc(100% - 24px);margin:0 12px 8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.log .btn{margin:0 12px 12px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Spire negotiation solver</h1>
+  <p class="sub">Elvenar Spire of Eternity. Tracks every possible answer, picks the best next guess, and advises continue or restart.</p>
+  <details id="setup" open><summary>Setup: options, low resources, risk</summary><div class="body" id="setupbody"></div></details>
+  <section id="gamebody" aria-live="polite"></section>
+  <datalist id="goods"></datalist>
+</main>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
