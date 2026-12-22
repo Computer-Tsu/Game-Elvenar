@@ -91,7 +91,7 @@
   function guessCost(g, w) { var c = 0; for (var i = 0; i < g.length; i++) c += w[g[i]]; return c; }
 
   // Exhaustive search for the best guess on the unsolved slots U. Order: most distinct outcomes,
-  // then lowest weighted cost (conserve), then a guess that could itself be the answer.
+  // then fewest placements already known to be wrong, then lowest weighted cost (conserve), then a guess that could itself be the answer.
   // async so a phone UI stays responsive; onProgress(fraction) optional.
   function bestGuess(S, U, K, w, onProgress) {
     var u = U.length, total = Math.pow(K, u), m = S.length;
@@ -99,6 +99,9 @@
     for (n = 0; n < m; n++) for (i = 0; i < u; i++) flat[n * u + i] = S[n][U[i]];
     var ansSet = {};
     for (n = 0; n < m; n++) { var key = 0; for (i = 0; i < u; i++) key = key * K + flat[n * u + i]; ansSet[key] = 1; }
+    // possible[i*K+o] = 1 when some remaining answer puts option o in unsolved slot i
+    var possible = new Uint8Array(u * K);
+    for (n = 0; n < m; n++) for (i = 0; i < u; i++) possible[i * K + flat[n * u + i]] = 1;
     var stamp = new Int32Array(Math.pow(3, u)), mark = 0;
     var best = null, g = new Array(u), idx = 0;
     var CHUNK = Math.max(50, Math.floor(4e6 / Math.max(1, m * u)));
@@ -117,16 +120,17 @@
             for (i = 0; i < u; i++) code = code * 3 + (((sm >> i) & 1) ? 0 : (((rem >> g[i]) & 1) ? 1 : 2));
             if (stamp[code] !== mark) { stamp[code] = mark; k++; }
           }
-          var cost = guessCost(g, w), can = ansSet[gk] ? 1 : 0;
-          if (!best || k > best.k || (k === best.k && (cost < best.cost - 1e-9 || (Math.abs(cost - best.cost) < 1e-9 && can > best.can)))) {
-            best = { k: k, cost: cost, can: can, guess: g.slice() };
+          var cost = guessCost(g, w), can = ansSet[gk] ? 1 : 0, wrong = 0;
+          for (i = 0; i < u; i++) if (!possible[i * K + g[i]]) wrong++;
+          if (!best || k > best.k || (k === best.k && (wrong < best.wrong || (wrong === best.wrong && (cost < best.cost - 1e-9 || (Math.abs(cost - best.cost) < 1e-9 && can > best.can)))))) {
+            best = { k: k, cost: cost, can: can, wrong: wrong, guess: g.slice() };
           }
         }
         if (onProgress) onProgress(idx / total);
         if (idx < total) setTimeout(step, 0);
         else {
           var ev = evalGuess(S, U, best.guess, K);
-          resolve({ guess: best.guess, k: best.k, total: m, win: m ? best.k / m : 0, maxGroup: ev.maxGroup, canBeAnswer: !!best.can, cost: best.cost });
+          resolve({ guess: best.guess, k: best.k, total: m, win: m ? best.k / m : 0, maxGroup: ev.maxGroup, canBeAnswer: !!best.can, cost: best.cost, wrong: best.wrong });
         }
       }
       step();

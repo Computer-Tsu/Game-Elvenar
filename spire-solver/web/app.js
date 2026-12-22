@@ -267,7 +267,8 @@
           var idx = Uu.indexOf(s);
           h += idx >= 0 ? chip(s, nm(b.guess[idx]), '') : '<span class="chip solved"><b>' + (s + 1) + '</b>solved</span>';
         }
-        h += '</div><p class="hint">' + (b.cost <= Uu.length * 1.001 ? 'Uses only plentiful resources.' : 'Spends ' + Uu.filter(function (_, i) { return st.low[b.guess[i]] > 0; }).length + ' guess(es) of a resource you marked low; no cheaper guess has the same odds.') + '</p>' + '<button class="btn primary" data-act="play">Play this guess</button></div>';
+        h += '</div><p class="hint">' + (b.cost <= Uu.length * 1.001 ? 'Uses only plentiful resources.' : 'Spends ' + Uu.filter(function (_, i) { return st.low[b.guess[i]] > 0; }).length + ' guess(es) of a resource you marked low; no cheaper guess has the same odds.') + '</p>' + (b.wrong > 0 ? '<p class="hint">' + b.wrong + ' placement' + (b.wrong > 1 ? 's are' : ' is') + ' already known to be wrong for its slot; no guess without that does as well.</p>' : '') +
+          '<button class="btn primary" data-act="play">Play this guess</button></div>';
       } else {
         h += '<p class="expl">Restarting before round 2 keeps your streak and costs only the opener goods. ';
         if (a.keeper && a.keeper.p > 0) h += 'About ' + (a.keeper.p * 100).toFixed(a.keeper.p < 0.1 ? 1 : 0) + '% of fresh openers reach your bar (' + pc(a.thr) + '), roughly ' + (a.keeper.openers < 10 ? a.keeper.openers.toFixed(1) : Math.round(a.keeper.openers)) + ' openers per keeper, and keepers average ' + pc(a.keeper.avg) + '.';
