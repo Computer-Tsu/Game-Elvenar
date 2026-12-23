@@ -30,13 +30,57 @@
 
   function fresh() {
     return { K: 5, names: NAMES.slice(), low: [0, 0, 0, 0, 0, 0, 0], auto: true, pct: 70,
-      restarts: 0, turns: [], ana: null, final: null, chkSel: [], chk: null, note: '' };
+      restarts: 0, turns: [], ana: null, final: null, chkSel: [], chk: null, note: '',
+      have: ['', '', '', '', '', '', ''], cost: ['', '', '', '', '', '', ''] };
   }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function pc(x) { return (x * 100).toFixed(1) + '%'; }
   function num(n) { return n.toLocaleString('en-US'); }
-  function weights() { var w = []; for (var i = 0; i < st.K; i++) w.push(W_LEVEL[st.low[i]]); return w; }
+  /* Per-encounter stock: optional "I have" and "cost per slot" per resource. Never saved between visits. */
+  function parseAmt(v) {
+    var t = String(v == null ? '' : v).replace(/[,\s]/g, '').toLowerCase(), m = /^(\d*\.?\d+)([kmb]?)$/.exec(t);
+    if (!m) return null;
+    return parseFloat(m[1]) * ({ '': 1, k: 1e3, m: 1e6, b: 1e9 })[m[2]];
+  }
+  function fmtAmt(n) { return Math.round(n).toString(); }
+  function placements(i) {
+    var h = parseAmt(st.have[i]), c = parseAmt(st.cost[i]);
+    return h != null && c != null && c > 0 ? h / c : null;
+  }
+  /* Weight used to break ties between equally good guesses: higher = spend it less.
+     The fewer placements you can still afford, the heavier it is (20 / placements, from 1 to 60).
+     A Low / Very low pill can raise it further. Blank stock means the pill alone decides. */
+  function weightOf(i) {
+    var pw = W_LEVEL[st.low[i]], L = placements(i);
+    if (L == null) return pw;
+    return Math.max(pw, Math.min(60, Math.max(1, 20 / Math.max(L, 0.34))));
+  }
+  function weights() { var w = []; for (var i = 0; i < st.K; i++) w.push(weightOf(i)); return w; }
+  function haveAnyStock() { for (var i = 0; i < st.K; i++) if (placements(i) != null) return true; return false; }
+  function chargeTurn(t) {
+    var turn = st.turns[t]; if (turn.charged) return;
+    Spire.unsolvedBefore(st.turns, t).forEach(function (s) {
+      var o = turn.guess[s], h = parseAmt(st.have[o]), c = parseAmt(st.cost[o]);
+      if (h != null && c != null) st.have[o] = fmtAmt(Math.max(0, h - c));
+    });
+    turn.charged = true;
+  }
+  function spendHtml(guessU, U) {
+    if (!haveAnyStock()) return '';
+    var cnt = {}, i, h = '', warn = [], after = [];
+    U.forEach(function (s, k) { cnt[guessU[k]] = (cnt[guessU[k]] || 0) + 1; });
+    for (i = 0; i < st.K; i++) {
+      var L = placements(i); if (L == null) continue;
+      var n = cnt[i] || 0, left = L - n;
+      after.push(nm(i) + ' ' + (left < 10 ? left.toFixed(1) : Math.round(left)));
+      if (n > L + 1e-9) warn.push('<b>' + esc(nm(i)) + '</b>: this guess needs ' + n + ' placement' + (n > 1 ? 's' : '') + ' but you can afford about ' + L.toFixed(1) + '.');
+      else if (n > 0 && n >= 0.5 * L) warn.push('<b>' + esc(nm(i)) + '</b>: uses ' + n + ' of your ~' + L.toFixed(1) + ' placements, over half of what is left.');
+    }
+    h = '<p class="hint">Placements left after this guess: ' + after.join(', ') + '.</p>';
+    warn.forEach(function (x) { h += '<p class="warn">' + x + '</p>'; });
+    return h;
+  }
   function nm(i) { return st.names[i] && st.names[i].trim() ? st.names[i].trim() : 'Option ' + (i + 1); }
 
   function saveSettings() {
@@ -85,11 +129,17 @@
   }
 
   function blankFb() { return [null, null, null, null, null]; }
-  function newGame(keepRestarts) {
-    var o = Spire.opener(st.K, weights());
+  function newGame(keepRestarts, clearStock) {
+    var o;
+    if (clearStock) { st.have = ['', '', '', '', '', '', '']; st.cost = ['', '', '', '', '', '', '']; }
+    o = Spire.opener(st.K, weights());
     st.turns = [{ guess: o.guess, fb: blankFb(), leftOut: o.leftOut }];
     st.ana = null; st.final = null; st.chk = null; st.chkSel = []; st.note = '';
     if (!keepRestarts) st.restarts = 0;
+  }
+  function refreshOpener() {
+    var fresh1 = st.turns.length === 1 && lastTurn().fb.every(function (x) { return !x; });
+    if (fresh1) { var o = Spire.opener(st.K, weights()); st.turns = [{ guess: o.guess, fb: blankFb(), leftOut: o.leftOut }]; }
   }
   function unsolvedNow() { return Spire.unsolvedBefore(st.turns, st.turns.length - 1); }
   function lastTurn() { return st.turns[st.turns.length - 1]; }
@@ -106,6 +156,7 @@
     for (s = 0; s < 5; s++) if (U.indexOf(s) < 0) turn.fb[s] = 'C';
     if (!turnResolved(t)) { st.note = 'Enter a result for every open slot first.'; render(); return; }
     st.note = '';
+    chargeTurn(t); renderSetup();
     var all = Spire.allAnswers(st.K), S = Spire.filterAnswers(st.K, st.turns, all);
     var total = Math.pow(st.K, 5), Uafter = Spire.unsolvedBefore(st.turns, st.turns.length);
     var prev = t === 0 ? total : st.ana && st.ana.remaining ? st.ana.remaining : total;
@@ -177,13 +228,16 @@
     return '<span class="chip ' + (fb ? 'fb-' + fb : '') + '"><b>' + (slot + 1) + '</b>' + esc(name) + (fb ? '<i>' + fb + '</i>' : '') + '</span>';
   }
 
+  function plcText(i) { var L = placements(i); return L == null ? '' : '\u2248 ' + (L < 10 ? L.toFixed(1) : Math.round(L)) + ' placements'; }
   function renderSetup() {
     var h = '<div class="seg" role="group" aria-label="Number of options">';
     for (var k = 3; k <= 7; k++) h += '<button class="segbtn' + (k === st.K ? ' on' : '') + '" data-act="setK" data-k="' + k + '">' + k + '</button>';
-    h += '</div><p class="hint">Options this encounter offers per slot. Tap the pill to mark a resource you are low on; the solver then avoids it when odds are equal and leaves it out of 6 and 7 option openers.</p><div class="opts">';
+    h += '</div><p class="hint">Options this encounter offers per slot. Tap the pill to mark a resource you are low on. Optional: type what you have and the cost per slot for this encounter (e.g. 5.5k, 990). The solver then spends the resources you can best afford when guesses are equally good, leaves the scarcest out of 6 and 7 option openers, and warns if a guess would drain one. Stock is for this encounter only and is not saved.</p><div class="opts">';
     for (var i = 0; i < st.K; i++) {
       h += '<div class="optrow"><span class="optn">' + (i + 1) + '</span><input class="optin" list="goods" id="opt' + i + '" data-i="' + i + '" value="' + esc(st.names[i]) + '" autocomplete="off" aria-label="Resource ' + (i + 1) + '">' +
-        '<button class="pill lvl' + st.low[i] + '" data-act="cycleLow" data-i="' + i + '">' + LEVEL_LABEL[st.low[i]] + '</button></div>';
+        '<button class="pill lvl' + st.low[i] + '" data-act="cycleLow" data-i="' + i + '">' + LEVEL_LABEL[st.low[i]] + '</button></div>' +
+        '<div class="stockrow"><input class="num" inputmode="decimal" data-i="' + i + '" data-f="have" placeholder="I have" value="' + esc(st.have[i]) + '" autocomplete="off" aria-label="' + esc(nm(i)) + ' you have">' +
+        '<input class="num" inputmode="decimal" data-i="' + i + '" data-f="cost" placeholder="Cost per slot" value="' + esc(st.cost[i]) + '" autocomplete="off" aria-label="' + esc(nm(i)) + ' cost per slot"><span class="plc" id="plc' + i + '">' + plcText(i) + '</span></div>';
     }
     h += '</div>';
     var fr = Spire.TABLES[st.K].fresh;
@@ -208,6 +262,7 @@
   function entryHtml() {
     var t = st.turns.length - 1, turn = lastTurn(), U = unsolvedNow(), h = '';
     if (st.final) return '';
+    if (t === 0) h += spendHtml(turn.guess, [0, 1, 2, 3, 4]);
     h += '<div class="entry">';
     for (var s = 0; s < 5; s++) {
       var solved = U.indexOf(s) < 0;
@@ -267,8 +322,8 @@
           var idx = Uu.indexOf(s);
           h += idx >= 0 ? chip(s, nm(b.guess[idx]), '') : '<span class="chip solved"><b>' + (s + 1) + '</b>solved</span>';
         }
-        h += '</div><p class="hint">' + (b.cost <= Uu.length * 1.001 ? 'Uses only plentiful resources.' : 'Spends ' + Uu.filter(function (_, i) { return st.low[b.guess[i]] > 0; }).length + ' guess(es) of a resource you marked low; no cheaper guess has the same odds.') + '</p>' + (b.wrong > 0 ? '<p class="hint">' + b.wrong + ' placement' + (b.wrong > 1 ? 's are' : ' is') + ' already known to be wrong for its slot; no guess without that does as well.</p>' : '') +
-          '<button class="btn primary" data-act="play">Play this guess</button></div>';
+        h += '</div><p class="hint">' + (Uu.every(function (_, i) { return weightOf(b.guess[i]) <= 1.0001; }) ? 'Uses only plentiful resources.' : 'Spends ' + Uu.filter(function (_, i) { return weightOf(b.guess[i]) > 1.0001; }).length + ' placement(s) of a resource you marked low or are short of; no cheaper guess has the same odds.') + '</p>' + (b.wrong > 0 ? '<p class="hint">' + b.wrong + ' placement' + (b.wrong > 1 ? 's are' : ' is') + ' already known to be wrong for its slot; no guess without that does as well.</p>' : '') +
+          spendHtml(b.guess, Uu) + '<button class="btn primary" data-act="play">Play this guess</button></div>';
       } else {
         h += '<p class="expl">Restarting before round 2 keeps your streak and costs only the opener goods. ';
         if (a.keeper && a.keeper.p > 0) h += 'About ' + (a.keeper.p * 100).toFixed(a.keeper.p < 0.1 ? 1 : 0) + '% of fresh openers reach your bar (' + pc(a.thr) + '), roughly ' + (a.keeper.openers < 10 ? a.keeper.openers.toFixed(1) : Math.round(a.keeper.openers)) + ' openers per keeper, and keepers average ' + pc(a.keeper.avg) + '.';
@@ -297,7 +352,7 @@
         });
         h += '</details>';
       }
-      h += '<p class="hint">Enter the result below after you play it.</p></div>';
+      h += spendHtml(c0.slice ? c0 : c0, a.U) + '<p class="hint">Enter the result below after you play it.</p></div>';
       h += checkHtml(a);
     }
     return h + '</div>';
@@ -354,7 +409,7 @@
     else if (act === 'play') playNext(st.ana.best.guess);
     else if (act === 'forceplay') playNext(st.ana.best.guess);
     else if (act === 'restart') { st.restarts++; newGame(true); render(); }
-    else if (act === 'newgame') { newGame(false); render(); }
+    else if (act === 'newgame') { newGame(false, true); renderSetup(); render(); }
     else if (act === 'typedg') {
       var Ux = st.ana.U, pg = parseGuess($('typedg').value, [Ux.length, 5]);
       if (pg) {
@@ -393,6 +448,11 @@
     var t = e.target;
     if (t.id === 'pct') { st.pct = +t.value; $('pctv').textContent = st.pct + '%'; riskHintUpdate(); renderChart(); saveSettings(); }
     else if (t.classList && t.classList.contains('optin')) { st.names[+t.getAttribute('data-i')] = t.value; saveSettings(); renderGameKeepFocus(); }
+    else if (t.classList && t.classList.contains('num')) {
+      var ni = +t.getAttribute('data-i'); (t.getAttribute('data-f') === 'have' ? st.have : st.cost)[ni] = t.value;
+      var pe = $('plc' + ni); if (pe) pe.textContent = plcText(ni);
+      refreshOpener(); saveSettings(); renderGameKeepFocus();
+    }
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && e.target.id === 'typed') { var ok = parseTyped(e.target.value); st.note = ok ? '' : 'Type one letter (C, W or N) for each open slot.'; render(); }
