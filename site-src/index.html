@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Elvenar tools</title>
+<meta name="description" content="Free, phone-friendly tools for the game Elvenar. Start with the Spire of Eternity negotiation solver.">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17202a;--mute:#5b6773;--line:#d5dbe1;--acc:#1f6f78;--acc-ink:#fff;--shadow:0 1px 2px rgba(20,30,40,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#12181e;--card:#1b232b;--ink:#e8edf1;--mute:#9aa7b3;--line:#2c3742;--acc:#58b8c2;--acc-ink:#0b1417;--shadow:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 40px}
+h1{font-size:1.6rem;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 24px}
+.tools{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+a.tool{display:block;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;color:inherit;text-decoration:none;box-shadow:var(--shadow)}
+a.tool:hover,a.tool:focus-visible{border-color:var(--acc)}
+a.tool h2{margin:0 0 4px;font-size:1.1rem;color:var(--acc)}
+a.tool p{margin:0;color:var(--mute);font-size:.95rem}
+</style>
+</head>
+<body>
+<main>
+  <h1>Elvenar tools</h1>
+  <p class="lead">Free tools for the game Elvenar. They run in your browser and work on a phone.</p>
+  <div class="tools">
+    <a class="tool" href="/spire/">
+      <h2>Spire solver</h2>
+      <p>Enter the opener results for a Spire of Eternity negotiation. It tracks every possible answer, suggests the best next guess, and tells you whether to continue or restart.</p>
+    </a>
+  </div>
+</main>
+</body>
+</html>
