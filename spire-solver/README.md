@@ -4,7 +4,7 @@ Exact solver for the Elvenar Spire of Eternity negotiation encounters (5 slots, 
 
 - `solver/spire_solver.py`: command-line exact solver. Example:
   `python3 -I solver/spire_solver.py "coins:100,tools:10,steel:1" "01234=WWNCW"`
-- `web/`: phone-friendly single-page solver (`index.html`, `engine.js`, `app.js`, `classes.js`). Open `index.html` in a browser; no server or network needed.
+- `web/`: phone-friendly single-page solver (`index.html`, `engine.js`, `app.js`, `classes.js`). Open `index.html` in a browser; no server or network needed. The website build copies this folder to `/spire/` unchanged (see the repo's top-level README).
 - `tools/`: scripts that produced the opener-odds tables and the opener-result chart, plus `test_engine.js` (checks the JS engine against known solver results).
 
 ## Web solver features
